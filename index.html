@@ -1,0 +1,764 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ACOLI1000 3D model</title>
+<meta name="claude:search" content="A 3D model of a handheld fruit freshness scanner. You can turn it, open it into layers and click a part to see its information and estimated cost.">
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;font:14px system-ui,sans-serif;color:#1c1f23;background:radial-gradient(circle at 50% 50%,#1c1f26 0%,#08090c 45%,#000 75%)}
+  #bar{position:fixed;top:10px;left:10px;right:10px;display:flex;gap:6px;flex-wrap:wrap}
+  button{background:#fff;border:1px solid #b9bfc7;border-radius:8px;padding:7px 12px;cursor:pointer;color:#1c1f23}
+  #info{position:fixed;left:10px;bottom:10px;background:#fffd;padding:8px 12px;border-radius:8px;max-width:90vw;line-height:1.5}
+  .panel{position:fixed;background:#11151ef2;color:#e9edf5;border:1px solid #33486b;border-radius:14px;padding:12px;overflow:auto;box-sizing:border-box;z-index:2}
+  .panel[hidden]{display:none}.panel h3{margin:0 0 8px;font-size:16px}.panel p{margin:6px 0;line-height:1.45}.panel p b{display:block;color:#8fb6ff;font-size:12px}
+  .big{font-size:22px;font-weight:700;color:#7ee2a8}
+  #card{right:10px;top:106px;bottom:10px;width:min(340px,92vw)}
+  #card .head,#card .row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+  #mini{width:100%;height:240px;display:block;border-radius:10px;background:radial-gradient(circle,#2a3242,#07090d);touch-action:none;margin-bottom:8px}
+  #card.full{left:10px;top:10px;width:auto;z-index:3}#card.full #mini{height:68vh}
+  #total{display:inline-block;background:#1f7a4a;color:#fff;border-radius:8px;padding:8px 12px;font-weight:700;vertical-align:middle}
+  @media (max-width:800px){#card:not(.full){left:10px;right:10px;width:auto;top:50%}body:has(#card:not([hidden])) #info{display:none}#card:not(.full) #mini{height:170px}}
+  /* simple screen: few buttons, part box that fits without scrolling */
+  #bDone,#bExp,#bBoard,#bFront,#bBack,#route{display:none}
+  #bOpen{background:#2563eb;color:#fff;border-color:#2563eb;font-weight:700}
+  #info{left:50%;right:auto;transform:translateX(-50%);white-space:nowrap}
+  body:has(#card:not([hidden])) #info{display:none}
+  #card{top:auto;bottom:10px;max-height:calc(100% - 80px)}
+  #cRows p:nth-child(n+2){display:none}#card.more #cRows p,#card.full #cRows p{display:block}
+  #cRows p{font-size:14px}#cMore{width:100%;margin-top:6px}#card.full #cMore{display:none}
+  #card.full{top:10px;max-height:none;display:flex;flex-direction:column}#card.full #mini{flex:1;height:auto;min-height:200px}
+  #card.full #cRows{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}#card.full #cRows p{margin:4px 0;font-size:13px}
+  @media (max-width:800px){#card:not(.full){top:auto}#card:not(.full) #mini{height:200px}#card.more:not(.full) #mini{height:130px}}
+  /* picked part: full screen, scanner showing faintly behind */
+  #card,#card.full{position:fixed;inset:0;width:auto;max-height:none;border:0;border-radius:0;z-index:5;display:flex;flex-direction:column;
+    background:rgba(5,8,14,.62);backdrop-filter:blur(5px);padding:14px 18px}
+  #card[hidden]{display:none}
+  #card h3{font-size:22px}
+  #card #mini,#card.full #mini,#card:not(.full) #mini{flex:1;height:auto;min-height:220px;background:transparent}
+  #cFull,#cMore{display:none}
+  #card #cRows{display:grid;grid-template-columns:1fr 1fr;gap:0 18px;width:100%;max-width:820px;margin:0 auto}
+  #card #cRows p{display:block;margin:5px 0;font-size:14px}
+  #card .row{justify-content:center}#card .big{font-size:30px}
+  @keyframes pop{from{opacity:0;transform:scale(.92)}to{opacity:1;transform:none}}
+  #card:not([hidden]){animation:pop .25s ease-out}
+  #bar button{transition:transform .12s}#bar button:hover{transform:translateY(-2px)}#bar button:active{transform:scale(.94)}
+  #info{display:none}
+  #tip{position:fixed;transform:translate(-50%,-100%);background:#fff;color:#10131a;border-radius:12px;padding:7px 12px;text-align:center;pointer-events:none;z-index:4;white-space:nowrap;box-shadow:0 6px 18px #000a}
+  #tip::after{content:'';position:absolute;left:50%;top:100%;margin-left:-7px;border:7px solid transparent;border-top-color:#fff}
+  #tip[hidden]{display:none}#tip b{display:block;font-size:13px}#tip span{font-size:17px;font-weight:700;color:#1f7a4a}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+</head>
+<body>
+<div id="bar">
+  <button id="bOpen">Open it up</button><span id="total">Total cost: about $28&ndash;44</span><button id="bIn" aria-label="Zoom in">Zoom +</button><button id="bOut" aria-label="Zoom out">Zoom &#8722;</button><button id="bUp">&#9650; Up</button><button id="bDown">&#9660; Down</button><button id="bReset">Straighten</button>
+  <button id="bDone">Finished product</button><button id="bExp">Exploded</button><button id="bBoard">Board + battery</button>
+  <button id="bFront">Look at front</button><button id="bBack">Look at back</button>
+</div>
+<div id="card" class="panel" hidden>
+  <div class="head"><h3 id="cName"></h3><button id="cClose" aria-label="Close">&#10005;</button></div>
+  <canvas id="mini"></canvas>
+  <div class="row"><span class="big" id="cPrice"></span><button id="cFull">See full 3D</button></div>
+  <div id="cRows"></div>
+  <button id="cMore">More info</button>
+</div>
+<div id="tip" hidden><b id="tipName"></b><span id="tipPrice"></span></div>
+<div id="info"><div id="hover">Click a part to see it and its price</div><div id="route">Routing…</div></div>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+
+const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);
+renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.0;
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+document.body.appendChild(renderer.domElement);
+const scene=new THREE.Scene();
+scene.environment=new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(),.04).texture;
+const camera=new THREE.PerspectiveCamera(30,innerWidth/innerHeight,1,3000);
+const controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;
+function light(color,power,x,y,z,shadow){
+  const d=new THREE.DirectionalLight(color,power);d.position.set(x,y,z);
+  if(shadow){d.castShadow=true;d.shadow.mapSize.set(4096,4096);Object.assign(d.shadow.camera,{left:-150,right:150,top:150,bottom:-150,near:1,far:900});d.shadow.bias=-.0004;d.shadow.normalBias=.06;d.shadow.radius=5;}
+  scene.add(d);
+}
+light(0xffe8cc,1.25,-120,260,110,true);   /* warm key from above */
+light(0xbdd4ff,.8,170,110,90);            /* cool fill */
+light(0xffffff,1.6,40,120,-220);          /* rim from behind */
+light(0xdfe6f2,.7,30,-200,60);            /* lifts the underside */
+scene.add(new THREE.HemisphereLight(0xeef3ff,0x3a3d44,.6));
+light(0xffffff,.75,30,40,300);             /* from the viewer's side, so parts are easy to see */
+const W=60,H=100,T=1.6;
+const parts=new THREE.Group(),battery=new THREE.Group(),frontCase=new THREE.Group(),backCase=new THREE.Group(),pcb=new THREE.Group();
+scene.add(pcb,parts,battery,frontCase,backCase);
+const mat=(c,m=0,r=.55)=>new THREE.MeshStandardMaterial({color:c,metalness:m,roughness:r});
+const M={black:mat(0x17181b,0,.45),dark:mat(0x2b2d31,0,.35),matte:mat(0x0c0c0d,0,.95),metal:mat(0xd5d8dc,1,.28),can:mat(0xbfc3c8,1,.42),
+  gold:mat(0xe2bc55,1,.3),solder:mat(0xc9cbc8,1,.38),tan:mat(0x9b7449,0,.5),white:mat(0xeeeade,0,.4),orange:mat(0xb8660f,.25,.35),
+  yellow:mat(0xf0cf55,0,.3),red:mat(0xc02a20,0,.4),wire:mat(0x141414,0,.4),pouch:mat(0xc3c7cc,.85,.45),
+  shell:new THREE.MeshPhysicalMaterial({color:0xf4f4f1,roughness:.38,clearcoat:.5,clearcoatRoughness:.3}),
+  glass:new THREE.MeshPhysicalMaterial({color:0x0b1738,metalness:.3,roughness:.04,clearcoat:1})};
+
+function add(g,o){o.castShadow=o.receiveShadow=true;g.add(o);return o;}
+function box(g,w,h,d,m,x=0,y=0,z=0,r){
+  r??=Math.min(w,h,d)*.14;
+  const o=new THREE.Mesh(new RoundedBoxGeometry(w,h,d,2,r),m);o.position.set(x,y,z+d/2);return add(g,o);
+}
+function cyl(g,r,d,m,x=0,y=0,z=0,r2=r){
+  const o=new THREE.Mesh(new THREE.CylinderGeometry(r2,r,d,48),m);o.rotation.x=Math.PI/2;o.position.set(x,y,z+d/2);return add(g,o);
+}
+function canvasTex(w,h,draw){
+  const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);
+  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=16;return t;
+}
+function textPlane(text,w,h,color,bg){
+  const px=512,py=Math.max(48,Math.round(512*h/w));
+  const t=canvasTex(px,py,g=>{
+    if(bg){g.fillStyle=bg;g.fillRect(0,0,px,py);}
+    const lines=text.split('|');let fs=py/lines.length*.72;g.font=`600 ${fs}px monospace`;
+    const wide=Math.max(...lines.map(l=>g.measureText(l).width));if(wide>px*.94){fs*=px*.94/wide;g.font=`600 ${fs}px monospace`;}
+    g.fillStyle=color;g.textAlign='center';g.textBaseline='middle';
+    lines.forEach((l,i)=>g.fillText(l,px/2,py*(i+.5)/lines.length));
+  });
+  return new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshStandardMaterial({map:t,transparent:true,roughness:.6,polygonOffset:true,polygonOffsetFactor:-2}));
+}
+const label=(g,text,w,h,z,y=0,color='#cfd2d6')=>{const t=textPlane(text,w,h,color);t.position.set(0,y,z+.03);g.add(t);};
+
+const pads=[],placed=[],count={};
+function part(x,y,layer,ref,name,build,padList=[]){
+  const g=new THREE.Group();g.userData.name=name;build(g);
+  const bb=new THREE.Box3().setFromObject(g),size=bb.getSize(new THREE.Vector3());
+  g.position.set(x,y,layer===0?T/2:-T/2);
+  if(layer===1)g.rotation.y=Math.PI;
+  parts.add(g);
+  count[ref]=(count[ref]||0)+1;
+  placed.push({x,y,layer,w:size.x,h:size.y,ref:ref+count[ref]});
+  for(const [px,py,net,pw=.8,ph=.8] of padList){
+    const wx=x+(layer===0?px:-px),wy=y+py;
+    pads.push({x:wx,y:wy,layer,net,w:pw,h:ph});
+    const s=new THREE.Mesh(new RoundedBoxGeometry(pw*.92,ph*.92,.22,2,.09),M.solder);
+    s.position.set(wx,wy,(T/2+.07)*(layer===0?1:-1));add(pcb,s);
+  }
+  return g;
+}
+
+function chip(x,y,layer,kind,code,nets,what){
+  part(x,y,layer,kind,`${what} (0603, 1.6 × 0.8 mm)`,g=>{
+    box(g,1.05,.82,.45,kind==='R'?M.black:M.tan);
+    box(g,.34,.84,.48,M.solder,-.66);box(g,.34,.84,.48,M.solder,.66);
+    if(kind==='R')label(g,code,.9,.55,.45,0,'#f2f2f2');
+  },[[-.75,0,nets[0],.7,.9],[.75,0,nets[1],.7,.9]]);
+}
+function ic(x,y,layer,name,text,w,h,d,left,right,ref='U'){
+  const list=[];
+  const leg=(nets,side)=>nets.forEach((n,i)=>{const py=((nets.length-1)/2-i)*(h>3?1.27:.95);list.push([side*(w/2+.9),py,n,1.1,.55]);});
+  leg(left,-1);leg(right,1);
+  part(x,y,layer,ref,name,g=>{
+    box(g,w,h,d,M.black,0,0,.1);label(g,text,w*.92,Math.min(h*.4,1.3),d+.1);
+    for(const [px,py] of list){const s=Math.sign(px);box(g,.55,.38,.18,M.metal,s*(w/2+.2),py,.45);box(g,.18,.38,.45,M.metal,s*(w/2+.45),py,.1);box(g,.6,.38,.18,M.metal,s*(w/2+.75),py,.05);}
+    cyl(g,.16,.02,M.dark,-w/2+.45,h/2-.45,d+.1);
+  },list);
+}
+
+/* S3 module pads in datasheet order: left pins 1-14, bottom 15-26, right 27-40 */
+const s3Left=['GND','3V3','EN','CAM_SDA','CAM_SCL','VSYNC','HREF','XCLK','D7','D6','D5','D2','USB_DN','USB_DP'];
+const s3Bot=['BAT','LEDEN','D1','D3','D0','D4','PCLK','C5_RST','C5_DR','C5_HS','LED','MOTOR'];
+const s3R=['BOOT','NC35','NC36','NC37','BTN','SPI_CLK','SPI_D0','SPI_D1','SPI_CS','RXD0','TXD0','SCL','SDA','GND'];
+function module(x,y,name,text,w,h,left,bottom,right){
+  const list=[],top=h/2-7.5;
+  left.forEach((n,i)=>list.push([-w/2+.2,top-i*1.27,n,1.4,.8]));
+  bottom.forEach((n,i)=>list.push([(i-(bottom.length-1)/2)*1.27,-h/2+.2,n,.8,1.4]));
+  right.forEach((n,i)=>list.push([w/2-.2,top-(right.length-1-i)*1.27,n,1.4,.8]));
+  part(x,y,1,'U',name,g=>{
+    box(g,w,h,.8,M.matte,0,0,0,.15);
+    box(g,w-2,h-8,2.3,M.can,0,-3,.8,.45);
+    label(g,'ESPRESSIF|'+text+'|FCC ID: (module maker)',w-3.4,7,3.1,-3,'#3a3d42');
+    let ax=-w/2+1.4;
+    for(let i=0;i<5;i++){box(g,.4,3.2,.05,M.gold,ax,h/2-2.8,.8,.01);box(g,1.8,.4,.05,M.gold,ax+.9,h/2-1.3,.8,.01);box(g,.4,3.2,.05,M.gold,ax+1.8,h/2-2.8,.8,.01);box(g,1.4,.4,.05,M.gold,ax+2.5,h/2-4.3,.8,.01);ax+=3.1;}
+    for(const [px,py] of list)box(g,.7,.7,.85,M.gold,px,py,0,.1);
+  },list);
+}
+module(0,-2,'ESP32-S3-WROOM-1-N16R8: main chip for camera and sensors (18 × 25.5 × 3.1 mm)','ESP32-S3-WROOM-1',18,25.5,s3Left,s3Bot,s3R);
+const nc=n=>Array(n).fill('NC');
+module(0,35,'ESP32-C5-WROOM-1: 2.4 and 5 GHz Wi-Fi + Bluetooth (18 × 27.5 × 3.3 mm). Pad order illustrative','ESP32-C5-WROOM-1',18,27.5,
+  ['GND','3V3','SPI_CLK','SPI_D0','SPI_D1','SPI_CS',...nc(6)],['C5_HS','C5_DR','C5_RST',...nc(7)],['GND',...nc(9)]);
+
+const cam=['NC','GND','CAM_SDA','2V8','CAM_SCL','2V8','VSYNC','GND','HREF','1V3','2V8','D7','XCLK','D6','GND','D5','PCLK','D4','D0','D3','D1','D2','NC','NC'];
+part(0,16,0,'J','24-pin 0.5 mm FPC camera connector',g=>{
+  box(g,14.5,3.4,1.4,M.white);box(g,15.2,1.2,1.1,M.black,0,-1.7,.5);
+},cam.map((n,i)=>[(i-11.5)*.5,-2.9,n,.3,1.4]));
+part(0,29,0,'CAM','OV2640 camera module with flex cable (lens block about 8 × 8 mm)',g=>{
+  box(g,12,9,.2,M.orange,0,-8,1.4,.05);box(g,8.6,8,.2,M.orange,0,-2,1.2,.05);
+  for(let i=-5;i<=5;i++)box(g,.18,8,.03,M.gold,i*.5,-8,1.6,.01);
+  box(g,8.6,8.6,1,M.dark,0,0,.2);box(g,8,8,2.6,M.black,0,0,1.2,.5);
+  cyl(g,3.5,.5,M.dark,0,0,3.8);cyl(g,3,1.5,M.black,0,0,4.3);cyl(g,2.5,.9,M.dark,0,0,5.8);
+  for(let i=0;i<28;i++){const a=i/28*Math.PI*2;box(g,.25,.25,1.3,M.black,Math.cos(a)*3,Math.sin(a)*3,4.4,.02);}
+  const dome=new THREE.Mesh(new THREE.SphereGeometry(2.6,48,24,0,Math.PI*2,0,.55),M.glass);dome.rotation.x=Math.PI/2;dome.position.z=4.6;add(g,dome);
+});
+
+part(-16,8,0,'U','AS7341 colour sensor (3.1 × 2 × 1 mm)',g=>{box(g,3.1,2,1,M.black);box(g,1.2,1.2,.08,M.glass,0,0,.98);},
+  [[-1.9,.6,'1V8'],[-1.9,-.6,'GND'],[1.9,.6,'SDA18'],[1.9,-.6,'SCL18']]);
+part(14,8,0,'U','MLX90614 heat sensor, TO-39 metal can (about 9 mm across)',g=>{
+  cyl(g,4.65,.5,M.metal);cyl(g,4.1,3.4,M.can,0,0,.5);cyl(g,4.1,.3,M.metal,0,0,3.9,3.8);cyl(g,1.9,.08,M.dark,0,0,4.18);cyl(g,1.4,.1,M.glass,0,0,4.2);box(g,1.2,.9,.5,M.metal,4.9,0,0);
+},[[-2,-2,'3V3',1.2,1.2],[2,-2,'GND',1.2,1.2],[-2,2,'SCL',1.2,1.2],[2,2,'SDA',1.2,1.2]]);
+for(const x of [-11,11])part(x,-1,0,'D','White LED 3528 (3.5 × 2.8 mm)',g=>{box(g,3.5,2.8,1.4,M.white);cyl(g,1.2,.12,M.yellow,0,0,1.38);box(g,.6,.6,1.45,M.solder,-1.75,0,0);box(g,.6,.6,1.45,M.solder,1.75,0,0);},
+  [[-2,0,'LEDA',1,2.2],[2,0,'GND',1,2.2]]);
+part(-19,-39,0,'U','AHT20 damp and temperature sensor (3 × 3 mm)',g=>{box(g,3,3,.8,M.can);cyl(g,.45,.05,M.matte,0,0,.8);},
+  [[-1.9,.6,'3V3'],[-1.9,-.6,'GND'],[1.9,.6,'SDA'],[1.9,-.6,'SCL']]);
+
+ic(-17,16,1,'Level shifter (3.3 V to 1.8 V)','LVL18',4,4,1,['3V3','SDA','SCL'],['1V8','SDA18','SCL18']);
+ic(20,-18,1,'TP4056 charger (ESOP-8, 4.9 × 3.9 mm)','TP4056',3.9,4.9,1.5,['GND','PROG','GND','5V'],['GND','NC','NC','VBAT']);
+ic(20,-26,1,'DW01A battery protection (SOT-23-6)','DW01A',1.6,2.9,1.1,['OD','CS','OC'],['GND','BATN','NC']);
+ic(20,-33,1,'FS8205A protection MOSFET (TSSOP-8)','8205A',3,4.4,1,['OD','BATN','BATN','NC'],['OC','GND','GND','NC']);
+ic(9,-28,1,'P-MOSFET for load sharing (SOT-23)','A1SHB',1.6,2.9,1.1,['5V'],['VBAT','VSYS'],'Q');
+ic(-8,-29,1,'3.3 V buck-boost regulator, 1 A or more','BUCK',4,4,1,['VSW','VSW','GND'],['3V3','3V3','GND']);
+part(-15.5,-29,1,'L','Inductor for the buck-boost (4 × 4 mm)',g=>{box(g,4,4,2,M.dark,0,0,0,.6);label(g,'2R2',3,1.4,2);},[[0,1.8,'L1'],[0,-1.8,'L2']]);
+ic(-21,32,1,'2.8 V regulator (SOT-23-5)','2V8',1.6,2.9,1.1,['3V3','GND','3V3'],['2V8','NC']);
+ic(-21,25,1,'1.3 V regulator (SOT-23-5)','1V3',1.6,2.9,1.1,['3V3','GND','3V3'],['1V3','NC']);
+ic(-21,7,1,'1.8 V regulator (SOT-23-5)','1V8',1.6,2.9,1.1,['3V3','GND','3V3'],['1V8','NC']);
+ic(20,3,1,'LED driver','LDRV',2,2.9,1.1,['VSYS','GND','LEDEN'],['LEDA','NC','NC']);
+ic(9,-37,1,'USB static protection, USBLC6 type (SOT-23-6)','UL26',1.6,2.9,1.1,['USB_DP','GND','USB_DN'],['USB_DP','5V','USB_DN']);
+ic(15,24,1,'Vibration motor switch transistor (SOT-23)','Y1',1.6,2.9,1.1,['MOTOR','GND'],['MOTP'],'Q');
+
+part(0,-46,1,'J','USB-C socket (8.9 × 7.3 × 3.2 mm)',g=>{
+  box(g,8.9,7.3,3.2,M.metal,0,0,0,1.4);box(g,7.6,.3,2.2,M.matte,0,-3.6,.5,.1);box(g,5.4,.35,.6,M.black,0,-3.68,1.3,.1);
+},[[-3,4.6,'CC1',.6,1.4],[-1.5,4.6,'USB_DN',.6,1.4],[0,4.6,'5V',.6,1.4],[1.5,4.6,'USB_DP',.6,1.4],[3,4.6,'CC2',.6,1.4]]);
+part(22,-43,1,'J','Battery connector, JST PH 2-pin, with plug',g=>{
+  box(g,7.9,6,4.6,M.white,0,0,0,.3);box(g,5.6,4,1.6,M.white,0,.4,4.6,.2);box(g,.6,.6,1,M.metal,-1,3.4,0);box(g,.6,.6,1,M.metal,1,3.4,0);
+},[[-1,4,'VBAT',1,1.8],[1,4,'BATN',1,1.8]]);
+function button(x,y,net,name){part(x,y,1,'SW',name,g=>{
+  box(g,6,6,3.2,M.black);box(g,6,6,.4,M.metal,0,0,3.2,.1);const pl=cyl(g,1.75,1.4,M.dark,0,0,3.6);pl.userData={btn:name,axis:-1};
+  for(const a of [-2.2,2.2])for(const b of [-2.2,2.2])cyl(g,.45,.15,M.dark,a,b,3.6);
+},[[-3.8,2,net,1.4,1],[3.8,-2,'GND',1.4,1]]);}
+button(-21,-12,'BTN','Scan button (6 × 6 mm)');button(-21,-27,'BOOT','BOOT button for loading software (6 × 6 mm)');
+part(22,-9,1,'SW','Power button (push on, push off)',g=>{
+  box(g,6,6,3.2,M.black);box(g,6,6,.4,M.metal,0,0,3.2,.1);cyl(g,1.75,1.4,M.red,0,0,3.6).userData={btn:'Power button',axis:-1,latch:true};
+},[[-3.8,2,'VSYS',1.4,1],[3.8,-2,'VSW',1.4,1]]);
+part(-21,-3,1,'D','Status LED, blue (0805)',g=>{box(g,2,1.25,.6,M.white);box(g,1.2,1,.35,new THREE.MeshPhysicalMaterial({color:0x3b82f6,roughness:.1}),0,0,.55);},[[-1.3,0,'LEDK'],[1.3,0,'GND']]);
+part(9,-22,1,'D','Schottky diode (SOD-123)',g=>{box(g,2.7,1.6,1.1,M.black);box(g,.4,1.62,1.12,M.can,.8);},[[-1.9,0,'5V',1.2,1.2],[1.9,0,'VSYS',1.2,1.2]]);
+part(15,30,1,'J','Vibration motor wire pads',g=>{},[[0,1,'VSYS',1.4,1.2],[0,-1,'MOTP',1.4,1.2]]);
+part(21,37,1,'M','Coin vibration motor (10 × 3 mm): buzzes when a scan is done',g=>{cyl(g,5,.4,M.matte);cyl(g,5,2.6,M.metal,0,0,.4);cyl(g,3.6,.1,M.can,0,0,3);});
+part(15,35,1,'D','Flyback diode for the motor (SOD-323)',g=>{box(g,1.7,1.25,.9,M.black);},[[-1.2,0,'VSYS',.9,.9],[1.2,0,'MOTP',.9,.9]]);
+for(const [x,y,n] of [[-25,39,'2V8'],[-25,20,'1V3'],[-25,2,'1V8'],[-25,-30,'3V3'],[25,14,'RXD0'],[25,11,'TXD0']])
+  part(x,y,1,'TP',`Test point: ${n}`,g=>{},[[0,0,n,1.5,1.5]]);
+
+chip(-7,-38,1,'R','512',['CC1','GND'],'5.1 kΩ USB resistor');
+chip(5,-41,1,'R','512',['CC2','GND'],'5.1 kΩ USB resistor');
+chip(26,-18,1,'R','242',['PROG','GND'],'2.4 kΩ charge-current resistor');
+chip(17,19,1,'R','472',['3V3','SDA'],'4.7 kΩ I²C pull-up');
+chip(17,16,1,'R','472',['3V3','SCL'],'4.7 kΩ I²C pull-up');
+chip(15,8,1,'R','103',['3V3','EN'],'10 kΩ reset pull-up');
+chip(15,5,1,'C','',['EN','GND'],'1 µF reset capacitor');
+chip(-15,-3,1,'R','102',['LED','LEDK'],'1 kΩ LED resistor');
+chip(-15,-39,1,'R','104',['BAT','VBAT'],'100 kΩ battery divider');
+chip(-15,-42,1,'R','104',['BAT','GND'],'100 kΩ battery divider');
+chip(15,-4,1,'R','104',['LEDEN','GND'],'100 kΩ pull-down');
+chip(14,15,1,'R','104',['MOTOR','GND'],'100 kΩ motor pull-down');
+for(const [x,y,n] of [[14,11,'3V3'],[-14,35,'3V3'],[-13,29,'2V8'],[-13,23,'1V3'],[-14,4,'1V8'],[-3,-35,'3V3'],[-13,-35,'VSW'],[14,-23,'5V']])
+  chip(x,y,1,'C','',[n,'GND'],`Capacitor on the ${n} line`);
+
+/* copper routing: A* on a 0.4 mm grid, two layers, nets never touch or cross */
+const G=.4,NX=Math.round(W/G)+1,NY=Math.round(H/G)+1,N=NX*NY;
+const cx=x=>Math.round((x+W/2)/G),cy=y=>Math.round((y+H/2)/G);
+const wxy=i=>[(i%NX)*G-W/2,Math.floor((i%N)/NX)*G-H/2];
+const nets={};
+for(const p of pads)if(p.net!=='GND'&&!p.net.startsWith('NC'))(nets[p.net]??=[]).push(p);
+const POWER=['3V3','2V8','1V3','1V8','5V','VBAT','VSYS','VSW','BATN','LEDA','MOTP'];
+const HOLES=[[-26,46],[26,46],[-26,-46],[12,-46]];
+function baseGrid(){
+  const own=[new Int16Array(N),new Int16Array(N)],names=Object.keys(nets);
+  for(const p of pads){
+    const id=names.indexOf(p.net)+1||-1;
+    for(let i=cx(p.x-p.w/2+.15);i<=cx(p.x+p.w/2-.15);i++)for(let j=cy(p.y-p.h/2+.15);j<=cy(p.y+p.h/2-.15);j++)
+      if(i>=0&&j>=0&&i<NX&&j<NY)own[p.layer][j*NX+i]=id;
+  }
+  for(let l=0;l<2;l++)for(let i=0;i<NX;i++)for(let j=0;j<NY;j++){
+    const x=i*G-W/2,y=j*G-H/2,k=j*NX+i;
+    if(Math.abs(x)<10&&y>42.5)own[l][k]=-1;
+    if(i<2||j<2||i>NX-3||j>NY-3)own[l][k]=-1;
+    if(HOLES.some(([hx,hy])=>Math.hypot(x-hx,y-hy)<3.2)||(x>-27.5&&x<-12.5&&y>-35&&y<-33))own[l][k]=-1;
+  }
+  return own;
+}
+const DIRS=[[1,0,1],[-1,0,1],[0,1,1],[0,-1,1],[1,1,1.41],[1,-1,1.41],[-1,1,1.41],[-1,-1,1.41]];
+function astar(own,id,starts,goal){
+  const dist=new Float32Array(2*N).fill(Infinity),prev=new Int32Array(2*N).fill(-1),heap=[];
+  const push=(f,n)=>{heap.push([f,n]);let i=heap.length-1;while(i){const p=(i-1)>>1;if(heap[p][0]<=heap[i][0])break;[heap[p],heap[i]]=[heap[i],heap[p]];i=p;}};
+  const pop=()=>{const top=heap[0],last=heap.pop();if(heap.length){heap[0]=last;let i=0;for(;;){let a=2*i+1,m=i;if(a<heap.length&&heap[a][0]<heap[m][0])m=a;if(a+1<heap.length&&heap[a+1][0]<heap[m][0])m=a+1;if(m===i)break;[heap[m],heap[i]]=[heap[i],heap[m]];i=m;}}return top;};
+  const gx=goal%N%NX,gy=Math.floor(goal%N/NX);
+  const h=n=>{const dx=Math.abs(n%N%NX-gx),dy=Math.abs(Math.floor(n%N/NX)-gy);return Math.max(dx,dy)+.41*Math.min(dx,dy);};
+  for(const s of starts){dist[s]=0;push(h(s),s);}
+  const free=(l,i)=>own[l][i]===0||own[l][i]===id;
+  while(heap.length){
+    const [f,n]=pop();if(f-h(n)>dist[n]+.01)continue;
+    if(n===goal){const path=[n];let c=n;while(prev[c]>=0){c=prev[c];path.push(c);}return path;}
+    const l=n<N?0:1,i=n%N,x=i%NX,y=Math.floor(i/NX),came=prev[n]>=0?n-prev[n]:0;
+    const relax=(m,cost)=>{if(dist[n]+cost<dist[m]){dist[m]=dist[n]+cost;prev[m]=n;push(dist[m]+h(m),m);}};
+    for(const [dx,dy,c] of DIRS){
+      const a=x+dx,b=y+dy;if(a<0||b<0||a>=NX||b>=NY)continue;
+      const j=b*NX+a;if(!free(l,j))continue;
+      if(dx&&dy&&(!free(l,y*NX+a)||!free(l,b*NX+x)))continue;
+      relax(l*N+j,c+(came&&came!==l*N+j-n?1.4:0));
+    }
+    let via=true;
+    for(let ll=0;ll<2&&via;ll++)for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++)if(!free(ll,(y+dy)*NX+x+dx)){via=false;break;}
+    if(via)relax((1-l)*N+i,8);
+  }
+  return null;
+}
+function routeAll(order){
+  const own=baseGrid(),names=Object.keys(nets),paths=[],failed=[];
+  for(const name of order){
+    const id=names.indexOf(name)+1,list=nets[name],node=p=>p.layer*N+cy(p.y)*NX+cx(p.x);
+    let tree=[node(list[0])];
+    for(const p of list.slice(1)){
+      const path=astar(own,id,tree,node(p));
+      if(!path){failed.push(name);continue;}
+      for(const n of path)own[n<N?0:1][n%N]=id;
+      paths.push({name,path});tree=tree.concat(path);
+    }
+  }
+  return {paths,failed};
+}
+function route(){
+  const span=n=>{const l=nets[n];return Math.max(...l.map(p=>p.x))-Math.min(...l.map(p=>p.x))+Math.max(...l.map(p=>p.y))-Math.min(...l.map(p=>p.y));};
+  let order=Object.keys(nets).filter(n=>nets[n].length>1).sort((a,b)=>span(a)-span(b)),best=null;
+  const t0=performance.now();
+  for(let k=0;k<30;k++){
+    const r=routeAll(order);
+    if(!best||r.failed.length<best.failed.length)best=r;
+    if(!r.failed.length||performance.now()-t0>25000)break;
+    order=[...new Set([...r.failed,...order])];
+  }
+  return best;
+}
+
+/* board: FR4 edge plus a painted face (solder mask, covered copper, vias, silkscreen) */
+function roundShape(w,h,r,s=new THREE.Shape()){
+  const x=-w/2,y=-h/2;
+  s.moveTo(x+r,y);s.lineTo(x+w-r,y);s.quadraticCurveTo(x+w,y,x+w,y+r);s.lineTo(x+w,y+h-r);s.quadraticCurveTo(x+w,y+h,x+w-r,y+h);
+  s.lineTo(x+r,y+h);s.quadraticCurveTo(x,y+h,x,y+h-r);s.lineTo(x,y+r);s.quadraticCurveTo(x,y,x+r,y);return s;
+}
+const core=new THREE.Mesh(new THREE.ExtrudeGeometry(roundShape(W,H,3),{depth:T-.04,bevelEnabled:false}),mat(0x7d8a3c,0,.6));
+core.position.z=-T/2+.02;add(pcb,core);
+const S=17;
+function face(layer,paths){
+  const tex=canvasTex(W*S,H*S,(c,w,h)=>{
+    const X=x=>(layer===0?x+W/2:W/2-x)*S,Y=y=>(H/2-y)*S;
+    c.beginPath();c.roundRect(0,0,w,h,3*S);c.clip();
+    c.fillStyle='#0f5c37';c.fillRect(0,0,w,h);
+    for(let i=0;i<9000;i++){c.fillStyle=Math.random()<.5?'#ffffff06':'#00000010';c.fillRect(Math.random()*w,Math.random()*h,3,3);}
+    c.lineCap=c.lineJoin='round';
+    const segs=[],vias=[];
+    for(const {name,path} of paths){
+      const width=POWER.includes(name)?.36:.22;let run=[];
+      for(let k=0;k<path.length;k++){
+        const l=path[k]<N?0:1;
+        if(k&&l!==(path[k-1]<N?0:1)){vias.push(wxy(path[k]));if(run.length>1)segs.push([run,width]);run=[];}
+        if(l===layer)run.push(wxy(path[k]));
+      }
+      if(run.length>1)segs.push([run,width]);
+    }
+    for(const [color,grow] of [['#3f260b',.16],['#c67c34',0]])for(const [pts,width] of segs){
+      c.strokeStyle=color;c.lineWidth=(width+grow)*S;c.beginPath();
+      pts.forEach(([x,y],i)=>i?c.lineTo(X(x),Y(y)):c.moveTo(X(x),Y(y)));c.stroke();
+    }
+    const dot=(x,y,r,color)=>{c.fillStyle=color;c.beginPath();c.arc(X(x),Y(y),r*S,0,7);c.fill();};
+    for(const [x,y] of vias){dot(x,y,.32,'#e0a050');dot(x,y,.14,'#05220f');}
+    for(let y=-46;y<=46;y+=3)for(const x of [-28.7,28.7]){dot(x,y,.3,'#2a8a57');dot(x,y,.13,'#05220f');}
+    for(const p of pads)if(p.layer===layer){c.fillStyle='#c8a64b';c.fillRect(X(p.x)-p.w*S/2,Y(p.y)-p.h*S/2,p.w*S,p.h*S);}
+    for(const [x,y] of HOLES){dot(x,y,2.6,'#c8a64b');for(let i=0;i<8;i++)dot(x+2.05*Math.cos(i*.785),y+2.05*Math.sin(i*.785),.22,'#05220f');dot(x,y,1.5,'#05070a');}
+    c.strokeStyle=c.fillStyle='#e9ede6';c.lineWidth=.14*S;c.font=`600 ${1.15*S}px monospace`;c.textAlign='center';
+    for(const q of placed)if(q.layer===layer&&!q.ref.startsWith('M')){
+      const big=Math.max(q.w,q.h)>4;
+      if(q.w&&!q.ref.startsWith('TP'))c.strokeRect(X(q.x)-(q.w/2+.35)*S,Y(q.y)-(q.h/2+.35)*S,(q.w+.7)*S,(q.h+.7)*S);
+      c.fillText(q.ref,X(q.x),Y(q.y+(q.h||1.6)/2+(big?.8:.65)));
+    }
+    c.font=`700 ${2.2*S}px sans-serif`;
+    if(layer===0){c.fillText('ACOLI1000',X(8),Y(-41));c.font=`${1.3*S}px monospace`;c.fillText('REV 0.1 BETA',X(8),Y(-43.4));}
+    else{c.font=`600 ${1.3*S}px monospace`;c.fillText('ANTENNA AREA',X(17),Y(46));}
+    c.fillStyle='#04110a';c.fillRect(X(-20)-7*S,Y(-34)-.6*S,14*S,1.2*S);
+  });
+  const geo=new THREE.PlaneGeometry(W,H);
+  const m=new THREE.Mesh(geo,new THREE.MeshPhysicalMaterial({map:tex,transparent:true,roughness:.42,clearcoat:.4,clearcoatRoughness:.35}));
+  m.position.z=(T/2+.005)*(layer?-1:1);if(layer)m.rotation.y=Math.PI;m.receiveShadow=true;pcb.add(m);
+}
+
+/* battery, wires */
+battery.userData.name='LiPo battery 803450, 3.7 V 1500 mAh (8 × 34 × 50 mm), with protection board';
+const BZ=-(T/2+6.4);
+/* soft pouch cell: puffy foil body, crimped seals, ink printed on the foil, taped protection board at the wire end */
+function foilTex(print){return canvasTex(680,920,(c,w,h)=>{
+  const gr=c.createLinearGradient(0,0,w,0);
+  [[0,'#8e949b'],[.12,'#d9dde1'],[.45,'#b9bec4'],[.7,'#e3e6e9'],[1,'#8a9097']].forEach(([p,k])=>gr.addColorStop(p,k));
+  c.fillStyle=gr;c.fillRect(0,0,w,h);
+  for(let i=0;i<260;i++){const x=Math.random()*w,y=Math.random()*h,edge=Math.min(x,w-x)<90||Math.min(y,h-y)<110;
+    c.strokeStyle=Math.random()<.5?'#ffffff':'#55595f';c.globalAlpha=edge?.22:.06;c.lineWidth=1+Math.random()*2;
+    c.beginPath();c.moveTo(x,y);c.lineTo(x+(Math.random()-.5)*90,y+(Math.random()-.5)*30);c.stroke();}
+  c.globalAlpha=.82;c.fillStyle='#1d2024';c.textAlign='center';
+  if(print){c.font='700 58px sans-serif';c.fillText('LiPo 803450',w/2,330);c.font='500 46px sans-serif';
+    c.fillText('3.7V  1500mAh  5.55Wh',w/2,410);c.font='400 32px sans-serif';
+    c.fillText('Charge limit 4.2V',w/2,480);c.fillText('Do not puncture, bend or heat',w/2,530);
+    c.font='700 40px sans-serif';c.fillText('+   \u2212',w/2,620);}
+});}
+function puff(side,tex){
+  const g=new THREE.PlaneGeometry(31,43,48,64),p=g.attributes.position;
+  for(let i=0;i<p.count;i++){
+    const u=Math.abs(p.getX(i)/15.5),v=Math.abs(p.getY(i)/21.5);
+    p.setZ(i,.25+3.75*Math.sqrt(Math.max(0,1-u**6))*Math.sqrt(Math.max(0,1-v**8))+.06*Math.sin(p.getX(i)*1.7+p.getY(i)*.9)*Math.max(u,v)**4);
+  }
+  g.computeVertexNormals();
+  const m=new THREE.Mesh(g,new THREE.MeshPhysicalMaterial({map:tex,metalness:.75,roughness:.5,clearcoat:.15,envMapIntensity:.7,side:THREE.DoubleSide}));
+  m.position.set(0,5,BZ-4);if(side<0)m.rotation.y=Math.PI;add(battery,m);
+}
+puff(1,foilTex(false));puff(-1,foilTex(true));
+const foil=mat(0xb4b9bf,.8,.42);
+box(battery,34,46,.5,foil,0,5,BZ-4.25,.2);
+for(const x of [-16.3,16.3])box(battery,1.6,43,1.5,foil,x,5,BZ-4.75,.6);
+for(let i=0;i<28;i++)box(battery,30,.35,.72,mat(0x9aa0a6,.8,.45),0,26.1+(i%4)*.45,BZ-4.36,.1);
+box(battery,31,5,3.2,mat(0x14603a,0,.5),0,-19.5,BZ-5.6,.4);
+const kapton=new THREE.MeshPhysicalMaterial({color:0xd98a12,roughness:.18,clearcoat:1,transparent:true,opacity:.82});
+box(battery,32.5,7,5,kapton,0,-19,BZ-6.5,1.6);
+for(const x of [-7,7])box(battery,4,3,.3,M.metal,x,-16,BZ-3.9,.1);
+function wire(g,pts,m,r=.65){add(g,new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p=>new THREE.Vector3(...p))),60,r,12),m));}
+const leads=new THREE.Group();scene.add(leads);
+function batteryWires(dx,dz){
+  for(const o of leads.children)o.geometry.dispose();leads.clear();const z=BZ-4+dz,k=Math.min(1,dx/52);
+  wire(leads,[[dx+3,-23,z],[dx*.9+5,-32-12*k,z],[dx*.5+19,-43-12*k,-9],[21,-47,-8],[21,-42,-7.8]],M.red);
+  wire(leads,[[dx-1,-23,z],[dx*.9+1,-34-13*k,z],[dx*.5+20,-45-14*k,-10],[23,-48,-9],[23,-43,-7.8]],M.wire);
+}
+wire(parts,[[21,34,-4],[19,32,-5],[17,31,-3],[15,31,-1]],M.red,.35);
+wire(parts,[[22,36,-4],[19,30,-5],[17,29,-3],[15,29,-1]],M.wire,.35);
+
+/* case: white shell, holes for camera and sensors, button caps */
+const CW=68,CH=110,ZF=8,ZB=-18;
+const circle=(x,y,r)=>new THREE.Path().absarc(x,y,r,0,Math.PI*2,true);
+function slab(g,shape,z,depth){
+  const m=new THREE.Mesh(new THREE.ExtrudeGeometry(shape,{depth,bevelEnabled:true,bevelSize:.7,bevelThickness:.7,bevelSegments:4,curveSegments:40}),M.shell);
+  m.position.z=z;add(g,m);
+}
+function ring(g,z,depth){const s=roundShape(CW,CH,10);s.holes.push(roundShape(CW-4,CH-4,8,new THREE.Path()));slab(g,s,z,depth);}
+const fs=roundShape(CW,CH,10);
+for(const [x,y,r] of [[0,29,4.6],[-16,8,2.2],[14,8,5],[-11,-1,2.4],[11,-1,2.4]])fs.holes.push(circle(x,y,r));
+for(let i=0;i<5;i++)fs.holes.push(circle(-23+i*2,-39,.6));
+slab(frontCase,fs,ZF,2);ring(frontCase,-1,9);
+for(const [x,y,w,h] of [[0,36,44,1.2],[0,-6,44,1.2],[-22,15,1.2,43],[22,15,1.2,43],[-6,8,1,20],[6,8,1,20]])box(frontCase,w,h,ZF-T/2-.2,M.matte,x,y,T/2+.1,.2);
+for(const [x,y,r] of [[0,29,5.4],[14,8,5.6]]){const t=new THREE.Mesh(new THREE.TorusGeometry(r,.55,16,48),M.metal);t.position.set(x,y,ZF+3.2);add(frontCase,t);}
+/* dark glass window over the camera and sensors, green accents */
+const accent=mat(0x22a565,.2,.35),glassPanel=new THREE.MeshPhysicalMaterial({color:0x0e1218,roughness:.12,metalness:.2,clearcoat:1});
+const win=roundShape(52,46,14);
+for(const [x,y,r] of [[0,29,4.9],[-16,8,2.4],[14,8,5.3],[-11,-1,2.6],[11,-1,2.6]])win.holes.push(circle(x,y-13,r));
+const panel=new THREE.Mesh(new THREE.ExtrudeGeometry(win,{depth:.35,bevelEnabled:true,bevelSize:.3,bevelThickness:.25,bevelSegments:3,curveSegments:40}),glassPanel);
+panel.position.set(0,13,ZF+2.75);frontCase.add(panel);
+box(frontCase,16,1.4,.3,accent,0,-30.5,ZF+2.7,.6);
+const brand=textPlane('ACOLI1000',34,7,'#24603f');brand.position.set(0,-24,ZF+2.75);frontCase.add(brand);
+const bs=roundShape(CW,CH,10);
+for(const [x,y,r] of [[-21,-12,5.2],[-21,-27,2.8],[-21,-3,1.2],[22,-9,3.4]])bs.holes.push(circle(x,y,r));
+slab(backCase,bs,ZB,2);ring(backCase,ZB+2,-1-ZB-2);
+function cap(x,y,r,color,data){
+  /* the stem is long enough to touch the switch on the board (plunger tip at z -5.8) */
+  const face=cyl(backCase,r,-5.8-(ZB-1.6),mat(color,.1,.3),x,y,ZB-1.6);face.userData=data;
+  const rim=new THREE.Mesh(new THREE.TorusGeometry(r+1,.45,14,48),M.metal);rim.position.set(x,y,ZB-.8);add(backCase,rim);
+}
+cap(-21,-12,5,0x22a565,{btn:'Scan button (6 × 6 mm)',axis:1});
+cap(-21,-27,2.6,0x6b7280,{btn:'BOOT button for loading software (6 × 6 mm)',axis:1});
+cap(22,-9,3.2,0xc02a20,{btn:'Power button',axis:1,latch:true});
+for(const [t,x,y,w,h,c] of [['SCAN',-21,-21,13,4,'#22303a'],['POWER',22,-17,13,3.6,'#22303a'],['BOOT',-21,-33,11,3.4,'#22303a'],['ACOLI1000',0,30,30,6,'#24603f']]){
+  const p=textPlane(t,w,h,c);p.rotation.y=Math.PI;p.position.set(-x*-1,y,ZB-.75);backCase.add(p);
+}
+box(backCase,16,1.4,.3,mat(0x22a565,.2,.35),0,24,ZB-.95,.6);
+box(backCase,11,1,5,M.metal,0,-CH/2-.4,-6.5,.45);box(backCase,9,1.2,3.2,M.matte,0,-CH/2-.45,-5.6,.4);
+
+const root=new THREE.Group();scene.add(root);
+root.add(pcb,parts,battery,frontCase,backCase,leads);
+
+/* fine grain on the plastic, screws in the mounting holes */
+const grain=canvasTex(256,256,(c,w,h)=>{for(let i=0;i<w*h;i++){const v=110+Math.random()*40|0;c.fillStyle=`rgb(${v},${v},${v})`;c.fillRect(i%w,i/w|0,1,1);}});
+grain.colorSpace=THREE.NoColorSpace;grain.wrapS=grain.wrapT=THREE.RepeatWrapping;grain.repeat.set(.12,.12);
+M.shell.bumpMap=grain;M.shell.bumpScale=.6;M.shell.roughness=.46;M.shell.needsUpdate=true;
+for(const [x,y] of HOLES){
+  const s=new THREE.Group();s.position.set(x,y,T/2);s.userData.name='M3 screw';pcb.add(s);
+  cyl(s,2.4,.35,M.metal);cyl(s,2.1,1.3,M.metal,0,0,.35,1.7);
+  box(s,2.4,.5,.2,M.matte,0,0,1.55,.05);box(s,.5,2.4,.2,M.matte,0,0,1.56,.05);
+}
+
+
+/* views */
+let explode=0,target=0,side=1,sideT=1,drawn='';
+const show=(c,b)=>{frontCase.visible=backCase.visible=c;battery.visible=leads.visible=b;sideT=c?0:1;};
+const view=(x,y,z)=>{const tx=sideT*24;camera.position.set(x+tx,y,z);controls.target.set(tx,0,0);controls.update();};
+const by=id=>document.getElementById(id);
+by('bDone').onclick=()=>{show(true,true);target=0;view(80,190,190);};
+by('bExp').onclick=()=>{show(true,true);target=1;view(270,190,230);};
+by('bBoard').onclick=()=>{show(false,true);target=0;view(0,260,170);};
+by('bFront').onclick=()=>view(0,sideT?330:280,1);
+by('bBack').onclick=()=>view(0,sideT?-320:-270,1);
+const ray=new THREE.Raycaster(),mouse=new THREE.Vector2();
+renderer.domElement.addEventListener('pointermove',e=>{
+  mouse.set(e.clientX/innerWidth*2-1,-e.clientY/innerHeight*2+1);ray.setFromCamera(mouse,camera);
+  let o=ray.intersectObjects([parts,pcb,battery,frontCase,backCase].filter(g=>g.visible),true)[0]?.object;
+  while(o&&!o.userData.name&&o!==frontCase&&o!==backCase)o=o.parent;
+  if(o)by('hover').textContent=o.userData.name||(o===frontCase?'Front case with matte black hood':'Back case');
+});
+/* ---------- part information ---------- */
+const INFO=[
+ {key:'board',name:'Motherboard',price:'$3–10',from:'My estimate: bare board $1–5 plus assembly $2–5',
+  does:'Holds every chip and connects them with copper lines.',
+  detail:'About 60 × 100 mm, planned as 4 layers with a full ground layer inside. Sensors sit on the front, chips and power on the back.',
+  link:'Everything on the device.',power:'3.7 V battery, turned into 3.3, 2.8, 1.8 and 1.3 V.',size:'60 × 100 × 1.6 mm'},
+ {key:'cam',match:'OV2640',name:'Camera (OV2640)',price:'$1.80–5.00',from:'Online listings, at 100 pieces',
+  does:'Takes the picture and sends live video, to recognise the fruit and see spots and bruises.',
+  detail:'2 megapixel sensor with its own lens on a flex cable. Plugs into the 24-pin connector. Pin order differs between sellers, so check before ordering.',
+  link:'14 wires to the main chip (8 data, clock, sync and control).',power:'2.8 V and 1.3 V.',size:'Lens block about 8 × 8 mm'},
+ {key:'s3',match:'ESP32-S3',name:'Main chip (ESP32-S3)',price:'$3.62',from:'Online listing at 100 pieces; $5.16 for one',
+  does:'The brain. Reads the camera and sensors and prepares the result.',
+  detail:'Module version N16R8: two cores up to 240 MHz, 16 MB flash and 8 MB extra memory. Its own radio is switched off in this design.',
+  link:'Camera, all sensors, buttons, LEDs, and the wireless chip.',power:'3.3 V.',size:'18 × 25.5 × 3.1 mm'},
+ {key:'c5',match:'ESP32-C5',name:'Wi-Fi + Bluetooth (ESP32-C5)',price:'$4.10–5.72',from:'Online listing: $4.10 at 250, $5.72 for one',
+  does:'Talks to your phone.',
+  detail:'Wi-Fi on 2.4 and 5 GHz plus Bluetooth LE. Live video goes over Wi-Fi. The antenna is printed on the module, so keep metal away from it. Speed is not tested yet.',
+  link:'Fast SPI wires to the main chip.',power:'3.3 V. Draws the most current when sending.',size:'18 × 27.5 × 3.3 mm'},
+ {key:'col',match:'AS7341',name:'Colour sensor (AS7341)',price:'$6.03',from:'Online listing',
+  does:'Measures the colour of light bouncing off the fruit, to follow ripening.',
+  detail:'Reads 8 colour bands plus clear and near-infrared. It is not a camera. Some sellers list it as ending production, so check before designing it in.',
+  link:'Shared sensor line (I²C, address 0x39) through the level shifter.',power:'1.8 V only. 3.3 V on its supply can destroy it.',size:'3.1 × 2 × 1 mm'},
+ {key:'heat',match:'MLX90614',name:'Heat sensor (MLX90614)',price:'$4.87',from:'Online listing at 100 pieces; $7.35 for one',
+  does:'Reads the surface temperature of the fruit without touching it.',
+  detail:'Gives one temperature, not a thermal picture. Hold it close, or it also reads the background.',
+  link:'Shared sensor line (I²C, address 0x5A).',power:'3.3 V.',size:'Metal can about 9 mm across'},
+ {key:'damp',match:'AHT20',name:'Damp sensor (AHT20)',price:'about $0.45',from:'Online listing, starting price',
+  does:'Measures air damp and temperature where the fruit is kept, for LIFE LINE.',
+  detail:'It measures the air, not the water inside the fruit. A slot in the board keeps board heat away from it.',
+  link:'Shared sensor line (I²C, address 0x38).',power:'3.3 V.',size:'3 × 3 mm'},
+ {key:'bat',name:'Battery',price:'$1.45',from:'Online listing at 100–999 pieces',
+  does:'Powers the scanner away from a socket.',
+  detail:'Rechargeable lithium polymer pouch, 1500 mAh, 5.55 Wh, type 803450. Never puncture, bend or heat it. Run time is not measured yet.',
+  link:'Red (+) and black (−) wires to the battery plug.',power:'3.7 V, charged to 4.2 V.',size:'8 × 34 × 50 mm'},
+ {key:'chg',match:'TP4056',name:'Charger chip (TP4056)',price:'about $0.10',from:'Online listing at 50+ pieces',
+  does:'Charges the battery safely from USB.',detail:'Set to 500 mA by a 2.4 kΩ resistor.',link:'USB power in, battery out.',power:'5 V from USB.',size:'4.9 × 3.9 mm'},
+ {key:'prot',match:['DW01A','FS8205A'],name:'Battery protection chips',price:'about $0.04 + one not priced',from:'FS8205A online listing; DW01A not priced',
+  does:'Cuts off the battery if it is over-charged, drained too far or short-circuited.',detail:'Two chips work together: DW01A watches and FS8205A switches.',link:'Between the battery and ground.',power:'Runs from the battery.',size:'Each under 5 mm'},
+ {key:'usb',match:'USB-C',name:'USB-C socket',price:'Not priced',from:'Part of my $1–2 estimate for small parts',
+  does:'Charges the scanner and loads software.',detail:'Two 5.1 kΩ resistors tell the charger to supply 5 V. A protection part guards against static shock.',link:'Charger and main chip.',power:'5 V.',size:'8.9 × 7.3 × 3.2 mm'},
+ {key:'motor',match:'Coin vibration',name:'Vibration motor',price:'Not priced',from:'Not priced yet',
+  does:'Buzzes when a scan is done.',detail:'Switched by a small transistor, with a diode to catch voltage spikes.',link:'Main chip through the transistor.',power:'Battery voltage.',size:'10 × 3 mm'},
+ {key:'pwr',match:'Power button',name:'Power button',price:'Not priced',from:'Part of my $1–2 estimate for small parts',
+  does:'Push for on, push again for off.',detail:'Must be a latching button. A normal button springs back and will not stay on.',link:'Between battery and the voltage regulator.',power:'Carries the whole device current.',size:'6 × 6 mm'},
+ {key:'scan',match:'Scan button',name:'Scan button',price:'Not priced',from:'Part of my $1–2 estimate for small parts',
+  does:'Press to scan a fruit.',detail:'A normal push button.',link:'Main chip, GPIO 38.',power:'3.3 V signal.',size:'6 × 6 mm'},
+ {key:'boot',match:'BOOT button',name:'BOOT button',price:'Not priced',from:'Part of my $1–2 estimate for small parts',
+  does:'Backup button for loading software if something goes wrong.',detail:'Not used in normal use.',power:'3.3 V signal.'},
+ {key:'front',name:'Front case',price:'$2–5 (both halves)',from:'My estimate for both case halves and screws',
+  does:'Protects the board and holds the windows for the sensors.',detail:'White outside, matte black walls inside so stray light does not spoil colour readings.',link:'Faces the fruit.',power:'None.',size:'68 × 110 mm'},
+ {key:'back',name:'Back case',price:'$2–5 (both halves)',from:'My estimate for both case halves and screws',
+  does:'Holds the buttons.',detail:'A big Scan button, a Power button and a small BOOT button. The result is an estimate, not a food-safety test.',link:'Faces you.',power:'None.',size:'68 × 110 mm'},
+ {key:'other',name:'Small part',price:'Not priced on its own',from:'My $1–2 estimate for small parts; regulators, level shifter and LED driver are not counted yet',
+  does:'A supporting part that keeps the circuit working.',detail:'',link:'See the copper lines around it.',power:'Low.',size:'A few millimetres'}
+];
+const groups=()=>parts.children;
+const matches=(g,e)=>[].concat(e.match||[]).some(m=>g.userData.name?.startsWith(m));
+function sources(e,picked){
+  if(e.key==='board')return [pcb,parts];
+  if(e.key==='bat')return [battery];
+  if(e.key==='front')return [frontCase];
+  if(e.key==='back')return [backCase];
+  if(picked)return [picked];
+  return [groups().find(g=>matches(g,e))];
+}
+
+/* ---------- the box with its own 3D view ---------- */
+const card=by('card'),mini=new THREE.WebGLRenderer({canvas:by('mini'),antialias:true,alpha:true});
+mini.setPixelRatio(Math.min(devicePixelRatio,2));mini.toneMapping=THREE.ACESFilmicToneMapping;
+const scene2=new THREE.Scene();scene2.environment=new THREE.PMREMGenerator(mini).fromScene(new RoomEnvironment(),.04).texture;
+const sun=new THREE.DirectionalLight(0xffefd9,1.4);sun.position.set(-60,90,120);scene2.add(sun);
+const cam2=new THREE.PerspectiveCamera(30,1.4,.5,3000),orbit2=new OrbitControls(cam2,by('mini'));
+orbit2.enableDamping=true;orbit2.enablePan=false;orbit2.autoRotate=true;orbit2.autoRotateSpeed=2.5;
+
+let model=null,opened=false;
+function fit(){
+  const c=by('mini');if(card.hidden||!c.clientWidth)return;
+  mini.setSize(c.clientWidth,c.clientHeight,false);cam2.aspect=c.clientWidth/c.clientHeight;cam2.updateProjectionMatrix();
+}
+function showCard(e,picked){
+  if(model)scene2.remove(model);
+  model=new THREE.Group();const content=new THREE.Group();
+  for(const src of sources(e,picked)){
+    const o=src.clone(true);o.visible=true;
+    if(src===battery||src===frontCase||src===backCase)o.position.set(0,0,0);
+    if(src.parent===parts)o.rotation.y=0;
+    if(src===backCase)o.rotation.y=Math.PI;
+    content.add(o);
+  }
+  content.updateMatrixWorld(true);
+  const bb=new THREE.Box3().setFromObject(content),size=bb.getSize(new THREE.Vector3()),max=Math.max(size.x,size.y,size.z);
+  content.position.sub(bb.getCenter(new THREE.Vector3()));model.add(content);scene2.add(model);
+  const name=e.key==='other'&&picked?picked.userData.name:e.name;
+  by('cName').textContent=name;by('cPrice').textContent=e.price;
+  by('cRows').replaceChildren(...[['What it does',e.does],['Details',e.detail],['Power',e.power],['Price from',e.from]].filter(r=>r[1]).map(([k,v])=>{
+    const p=document.createElement('p'),b=document.createElement('b');b.textContent=k;p.append(b,v);return p;}));
+  card.classList.remove('more');by('cMore').textContent='More info';card.hidden=false;fit();
+  const dist=max/(2*Math.tan(THREE.MathUtils.degToRad(15)))*1.35;
+  cam2.position.set(dist*.35,dist*.45,dist*.82);orbit2.target.set(0,0,0);orbit2.minDistance=dist*.35;orbit2.maxDistance=dist*3;orbit2.update();
+}
+function closeCard(){card.hidden=true;card.classList.remove('full');by('cFull').textContent='See full 3D';}
+by('cClose').onclick=closeCard;
+by('cMore').onclick=()=>{const on=card.classList.toggle('more');by('cMore').textContent=on?'Less info':'More info';requestAnimationFrame(fit);};
+by('cFull').onclick=()=>{const on=card.classList.toggle('full');by('cFull').textContent=on?'Make it small':'See full 3D';requestAnimationFrame(fit);};
+
+/* ---------- open, views, zoom ---------- */
+function openUp(on){
+  opened=on;show(true,true);target=on?1:0;
+  by('bOpen').textContent=on?'Close it':'Open it up';
+  on?view(0,0,460):view(0,0,300);
+}
+by('bOpen').onclick=()=>openUp(!opened);
+for(const id of ['bDone','bExp','bBoard','bFront','bBack']){
+  const was=by(id).onclick;
+  by(id).onclick=()=>{if(id==='bDone')opened=false;if(id==='bExp')opened=true;by('bOpen').textContent=opened?'Close it':'Open it up';was();};
+}
+function zoom(f){
+  const off=camera.position.clone().sub(controls.target);
+  off.setLength(THREE.MathUtils.clamp(off.length()*f,60,800));camera.position.copy(controls.target).add(off);controls.update();
+}
+controls.minDistance=60;controls.maxDistance=800;
+by('bIn').onclick=()=>zoom(.8);by('bOut').onclick=()=>zoom(1.25);
+openUp(false);
+
+/* ---------- drag turns the product itself, any direction, all the way round ---------- */
+const turn=new THREE.Group();scene.add(turn);turn.add(root);
+const UP=new THREE.Vector3(0,1,0),camUp=new THREE.Vector3(),camRight=new THREE.Vector3();
+let holding=false,miniHold=false,lx=0,ly=0;
+function spin(obj,cam,dx,dy){
+  camUp.set(0,1,0).applyQuaternion(cam.quaternion);camRight.set(1,0,0).applyQuaternion(cam.quaternion);
+  obj.rotateOnWorldAxis(camUp,dx*.01);obj.rotateOnWorldAxis(camRight,dy*.01);
+}
+controls.enableRotate=false;controls.enablePan=false;controls.autoRotate=false;
+orbit2.enableRotate=false;orbit2.autoRotate=false;
+renderer.domElement.style.touchAction=by('mini').style.touchAction='none';
+renderer.domElement.addEventListener('pointerdown',e=>{holding=true;lx=e.clientX;ly=e.clientY;});
+by('mini').addEventListener('pointerdown',e=>{miniHold=true;lx=e.clientX;ly=e.clientY;});
+addEventListener('pointermove',e=>{
+  if(!holding&&!miniHold)return;
+  if(miniHold&&model)spin(model,cam2,e.clientX-lx,e.clientY-ly);
+  else if(holding&&(e.buttons&2||e.shiftKey))move(e.clientX-lx,e.clientY-ly);
+  else if(holding&&fingers.size>1)move((e.clientX-lx)/2,(e.clientY-ly)/2);
+  else if(holding){aim.yaw+=(e.clientX-lx)*.009;aim.pitch=THREE.MathUtils.clamp(aim.pitch+(e.clientY-ly)*.009,-2.4,2.4);}
+  lx=e.clientX;ly=e.clientY;
+});
+for(const type of ['pointerup','pointercancel'])addEventListener(type,()=>{holding=miniHold=false;});
+const aim={yaw:0,pitch:0};
+function straighten(){
+  aim.yaw=opened?-.95:0;aim.pitch=0;
+  turn.rotation.y=aim.yaw+Math.atan2(Math.sin(turn.rotation.y-aim.yaw),Math.cos(turn.rotation.y-aim.yaw));
+}
+
+/* move it up, down and sideways: Up/Down buttons, right-drag, shift-drag or two fingers */
+const shift=new THREE.Vector2(),fingers=new Set();
+const move=(dx,dy)=>{const k=camera.position.distanceTo(controls.target)*.0012;shift.x+=dx*k;shift.y-=dy*k;};
+by('bUp').onclick=()=>shift.y+=8;by('bDown').onclick=()=>shift.y-=8;
+by('bOpen').addEventListener('click',()=>{shift.set(0,0);straighten();});
+by('bReset').onclick=()=>{shift.set(0,0);straighten();view(0,0,opened?460:300);};
+renderer.domElement.addEventListener('contextmenu',e=>e.preventDefault());
+renderer.domElement.addEventListener('pointerdown',e=>fingers.add(e.pointerId));
+for(const type of ['pointerup','pointercancel'])addEventListener(type,e=>fingers.delete(e.pointerId));
+/* ---------- entrance, square box and price bubble on the pointed part ---------- */
+let born=null,outline=null,outlined=null;
+const tip=by('tip'),lineMat=new THREE.LineBasicMaterial({color:0x5dffa8,depthTest:false,transparent:true});
+/* a box built in the part's own axes, so it stays square to the part however it is turned */
+function squareBox(o){
+  o.updateWorldMatrix(true,true);
+  const inv=o.matrixWorld.clone().invert(),box=new THREE.Box3(),b=new THREE.Box3();
+  o.traverse(m=>{if(!m.isMesh)return;m.geometry.computeBoundingBox();box.union(b.copy(m.geometry.boundingBox).applyMatrix4(inv.clone().multiply(m.matrixWorld)));});
+  if(box.isEmpty())return null;
+  const size=box.getSize(new THREE.Vector3()).addScalar(1.2),geo=new THREE.BoxGeometry(size.x,size.y,size.z);
+  const lines=new THREE.LineSegments(new THREE.EdgesGeometry(geo),lineMat);geo.dispose();
+  box.getCenter(lines.position);lines.renderOrder=10;lines.raycast=()=>{};return lines;
+}
+function point(o){
+  if(o===outlined)return;
+  if(outline){outline.removeFromParent();outline.geometry.dispose();outline=null;}
+  outlined=o;
+  if(o){outline=squareBox(o);if(outline)o.add(outline);}
+}
+function describe(o){
+  const key=o===pcb?'board':o===battery?'bat':o===frontCase?'front':o===backCase?'back':null;
+  return key?INFO.find(i=>i.key===key):INFO.find(i=>matches(o,i))||INFO.find(i=>i.key==='other');
+}
+function unpoint(){point(null);tip.hidden=true;}
+renderer.domElement.addEventListener('pointermove',ev=>{
+  if(holding||ev.pointerType==='touch'){unpoint();return;}
+  mouse.set(ev.clientX/innerWidth*2-1,-ev.clientY/innerHeight*2+1);ray.setFromCamera(mouse,camera);
+  const hit=ray.intersectObjects([parts,pcb,battery,frontCase,backCase].filter(g=>g.visible),true)[0]?.object;
+  let found=null;
+  for(let p=hit;p;p=p.parent){if(p.parent===parts||p===pcb||p===battery||p===frontCase||p===backCase){found=p;break;}}
+  renderer.domElement.style.cursor=found?'pointer':'grab';
+  if(!found){unpoint();return;}
+  point(found);
+  const e=describe(found),closed=!opened&&(found===frontCase||found===backCase);
+  by('tipName').textContent=closed?'ACOLI1000':e.key==='other'?found.userData.name:e.name;
+  by('tipPrice').textContent=closed?'Click to open it':e.price;
+  tip.hidden=false;
+  tip.style.left=Math.min(Math.max(ev.clientX,110),innerWidth-110)+'px';tip.style.top=Math.max(ev.clientY-16,70)+'px';
+});
+renderer.domElement.addEventListener('pointerleave',unpoint);
+/* runs before the click opens a part, so the box is not copied into the part view */
+addEventListener('pointerup',unpoint,true);
+function alive(now){
+  born??=now;
+  const k=Math.min(1,(now-born)/900),ease=1+2.7*Math.pow(k-1,3)+1.7*Math.pow(k-1,2);
+  turn.scale.setScalar(.6+.4*ease);
+}
+/* ---------- turning and clicking ---------- */
+const down=new THREE.Vector2();let powerOn=false;
+renderer.domElement.addEventListener('pointerdown',e=>{down.set(e.clientX,e.clientY);});
+addEventListener('pointerup',e=>{
+  if(e.button!==0||e.shiftKey||e.target!==renderer.domElement||down.distanceTo(new THREE.Vector2(e.clientX,e.clientY))>5)return;
+  mouse.set(e.clientX/innerWidth*2-1,-e.clientY/innerHeight*2+1);ray.setFromCamera(mouse,camera);
+  const o=ray.intersectObjects([parts,pcb,battery,frontCase,backCase].filter(g=>g.visible),true)[0]?.object;
+  if(!o){closeCard();return;}
+  if(o.userData.btn){
+    if(o.userData.latch){
+      powerOn=!powerOn;
+      for(const g of [parts,backCase])g.traverse(m=>{if(m.userData.latch){m.userData.home??=m.position.z;m.position.z=m.userData.home+(powerOn?m.userData.axis*.9:0);}});
+      by('hover').textContent='Power '+(powerOn?'ON':'OFF');
+    }else if(!o.userData.busy){
+      const z=o.position.z;o.userData.busy=true;o.position.z=z+o.userData.axis*.9;
+      by('hover').textContent='Pressed: '+o.userData.btn;
+      setTimeout(()=>{o.position.z=z;o.userData.busy=false;},250);
+    }
+  }
+  const chain=[];for(let p=o;p;p=p.parent)chain.push(p);
+  const isCase=chain.includes(frontCase)||chain.includes(backCase);
+  if(isCase&&!opened){openUp(true);straighten();return;}
+  const info=k=>INFO.find(i=>i.key===k);
+  if(isCase){showCard(info(chain.includes(frontCase)?'front':'back'));return;}
+  if(chain.includes(battery)){showCard(info('bat'));return;}
+  const group=chain.find(p=>p.parent===parts);
+  if(group){showCard(INFO.find(i=>matches(group,i))||info('other'),group);return;}
+  showCard(info('board'));
+});
+
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);fit();});
+renderer.setAnimationLoop(()=>{
+  explode+=(target-explode)*.12;
+  frontCase.position.z=explode*80;backCase.position.z=-explode*95;side+=(sideT-side)*.12;battery.position.set(side*52,0,-explode*48+side*11.2);
+  const key=side.toFixed(2)+explode.toFixed(2);if(key!==drawn){drawn=key;batteryWires(battery.position.x,battery.position.z);}
+  const rest=frontCase.visible?19.8+explode*55:11+explode*25;
+  const s=performance.now()/1000;
+  turn.position.set(shift.x,shift.y,0);root.position.set(0,0,5+explode*2.5);
+  turn.rotation.x+=(aim.pitch-turn.rotation.x)*.25;turn.rotation.y+=(aim.yaw-turn.rotation.y)*.25;
+  alive(performance.now());
+  if(!card.hidden){orbit2.update();mini.render(scene2,cam2);}
+  controls.update();
+  renderer.render(scene,camera);
+});
+setTimeout(()=>{
+  const r=route();face(0,r.paths);face(1,r.paths);
+  const total=Object.values(nets).reduce((s,l)=>s+l.length-1,0);
+  by('route').textContent=`Connections routed: ${r.paths.length} of ${total}`+(r.failed.length?` · not routed: ${[...new Set(r.failed)].join(', ')}`:'');
+},300);
+</script>
+</body>
+</html>
