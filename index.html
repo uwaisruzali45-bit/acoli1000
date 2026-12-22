@@ -55,7 +55,7 @@
     <p>Some details are not final, and all prices are estimates.</p>
     <p class="by">Created by Uwais Ruzali and team.</p>
     <p class="warn">&#9888; Please note: this 3D model is large, so it may run slowly on some devices.</p>
-    <div id="bar" role="progressbar" aria-label="Loading"><i></i></div>
+    <div id="loadbar" role="progressbar" aria-label="Loading"><i></i></div>
     <p id="barText">Loading the 3D model&hellip;</p>
     <button id="go" hidden onclick="document.getElementById('hello').classList.add('gone')">Start</button>
   </div>
@@ -64,15 +64,15 @@
   (()=>{const t0=performance.now(),el=id=>document.getElementById(id);
   const slow=setTimeout(()=>{el('barText').textContent='Still loading. Check your internet, then refresh the page.';},30000);
   window.sceneReady=()=>{window.sceneReady=null;clearTimeout(slow);setTimeout(()=>{
-    const i=el('bar').firstElementChild,now=getComputedStyle(i).transform;
+    const i=el('loadbar').firstElementChild,now=getComputedStyle(i).transform;
     i.style.animation='none';i.style.transform=now;i.offsetWidth;i.style.transition='transform .5s';i.style.transform='scaleX(1)';
-    setTimeout(()=>{el('bar').style.display=el('barText').style.display='none';el('go').hidden=false;},650);
+    setTimeout(()=>{el('loadbar').style.display=el('barText').style.display='none';el('go').hidden=false;},650);
   },Math.max(0,2500-(performance.now()-t0)));};})();
 </script>
 <style>
   #hello .warn{color:#ffd479;font-size:15px}
-  #bar{height:12px;margin:16px 0 6px;border-radius:6px;background:#ffffff26;overflow:hidden}
-  #bar i{display:block;height:100%;background:#22a565;transform-origin:left;transform:scaleX(0);animation:load 8s cubic-bezier(.1,.6,.3,1) forwards}
+  #loadbar{height:12px;margin:16px 0 6px;border-radius:6px;background:#ffffff26;overflow:hidden}
+  #loadbar i{display:block;height:100%;background:#22a565;transform-origin:left;transform:scaleX(0);animation:load 8s cubic-bezier(.1,.6,.3,1) forwards}
   @keyframes load{to{transform:scaleX(.9)}}
   #hello{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(5,8,14,.45);backdrop-filter:blur(4px);transition:opacity .45s,visibility .45s;font-family:system-ui,sans-serif}
   #hello.gone{opacity:0;visibility:hidden}
