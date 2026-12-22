@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ACOLI1000 3D model</title>
+<title>ACOLI 3D model</title>
 <meta name="claude:search" content="A 3D model of a handheld fruit freshness scanner. You can turn it, open it into layers and click a part to see its information and estimated cost.">
 <style>
   html,body{margin:0;height:100%;overflow:hidden;font:14px system-ui,sans-serif;color:#1c1f23;background:radial-gradient(circle at 50% 50%,#1c1f26 0%,#08090c 45%,#000 75%)}
@@ -51,7 +51,7 @@
 <div id="hello">
   <div>
     <h1>Hi!</h1>
-    <p>This is a prototype design for <b>ACOLI1000</b>.</p>
+    <p>This is a prototype design for <b>ACOLI</b>.</p>
     <p>Not everything here is perfect. Prices are estimates.</p>
     <p class="by">Made by Uwais Ruzali and his team.</p>
     <button onclick="document.getElementById('hello').classList.add('gone')">Start</button>
@@ -394,7 +394,7 @@ function face(layer,paths){
       c.fillText(q.ref,X(q.x),Y(q.y+(q.h||1.6)/2+(big?.8:.65)));
     }
     c.font=`700 ${2.2*S}px sans-serif`;
-    if(layer===0){c.fillText('ACOLI1000',X(8),Y(-41));c.font=`${1.3*S}px monospace`;c.fillText('REV 0.1 BETA',X(8),Y(-43.4));}
+    if(layer===0){c.fillText('ACOLI',X(8),Y(-41));c.font=`${1.3*S}px monospace`;c.fillText('REV 0.1 BETA',X(8),Y(-43.4));}
     else{c.font=`600 ${1.3*S}px monospace`;c.fillText('ANTENNA AREA',X(17),Y(46));}
     c.fillStyle='#04110a';c.fillRect(X(-20)-7*S,Y(-34)-.6*S,14*S,1.2*S);
   });
@@ -470,7 +470,7 @@ for(const [x,y,r] of [[0,29,4.9],[-16,8,2.4],[14,8,5.3],[-11,-1,2.6],[11,-1,2.6]
 const panel=new THREE.Mesh(new THREE.ExtrudeGeometry(win,{depth:.35,bevelEnabled:true,bevelSize:.3,bevelThickness:.25,bevelSegments:3,curveSegments:40}),glassPanel);
 panel.position.set(0,13,ZF+2.75);frontCase.add(panel);
 box(frontCase,16,1.4,.3,accent,0,-30.5,ZF+2.7,.6);
-const brand=textPlane('ACOLI1000',34,7,'#24603f');brand.position.set(0,-24,ZF+2.75);frontCase.add(brand);
+const brand=textPlane('ACOLI',34,7,'#24603f');brand.position.set(0,-24,ZF+2.75);frontCase.add(brand);
 const bs=roundShape(CW,CH,10);
 for(const [x,y,r] of [[-21,-12,5.2],[-21,-27,2.8],[-21,-3,1.2],[22,-9,3.4]])bs.holes.push(circle(x,y,r));
 slab(backCase,bs,ZB,2);ring(backCase,ZB+2,-1-ZB-2);
@@ -482,7 +482,7 @@ function cap(x,y,r,color,data){
 cap(-21,-12,5,0x22a565,{btn:'Scan button (6 × 6 mm)',axis:1});
 cap(-21,-27,2.6,0x6b7280,{btn:'BOOT button for loading software (6 × 6 mm)',axis:1});
 cap(22,-9,3.2,0xc02a20,{btn:'Power button',axis:1,latch:true});
-for(const [t,x,y,w,h,c] of [['SCAN',-21,-21,13,4,'#22303a'],['POWER',22,-17,13,3.6,'#22303a'],['BOOT',-21,-33,11,3.4,'#22303a'],['ACOLI1000',0,30,30,6,'#24603f']]){
+for(const [t,x,y,w,h,c] of [['SCAN',-21,-21,13,4,'#22303a'],['POWER',22,-17,13,3.6,'#22303a'],['BOOT',-21,-33,11,3.4,'#22303a'],['ACOLI',0,30,30,6,'#24603f']]){
   const p=textPlane(t,w,h,c);p.rotation.y=Math.PI;p.position.set(-x*-1,y,ZB-.75);backCase.add(p);
 }
 box(backCase,16,1.4,.3,mat(0x22a565,.2,.35),0,24,ZB-.95,.6);
@@ -714,7 +714,7 @@ renderer.domElement.addEventListener('pointermove',ev=>{
   if(!found){unpoint();return;}
   point(found);
   const e=describe(found),closed=!opened&&(found===frontCase||found===backCase);
-  by('tipName').textContent=closed?'ACOLI1000':e.key==='other'?found.userData.name:e.name;
+  by('tipName').textContent=closed?'ACOLI':e.key==='other'?found.userData.name:e.name;
   by('tipPrice').textContent=closed?'Click to open it':e.price;
   tip.hidden=false;
   tip.style.left=Math.min(Math.max(ev.clientX,110),innerWidth-110)+'px';tip.style.top=Math.max(ev.clientY-16,70)+'px';
