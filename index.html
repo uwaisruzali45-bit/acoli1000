@@ -48,6 +48,23 @@
   #tip::after{content:'';position:absolute;left:50%;top:100%;margin-left:-7px;border:7px solid transparent;border-top-color:#fff}
   #tip[hidden]{display:none}#tip b{display:block;font-size:13px}#tip span{font-size:17px;font-weight:700;color:#1f7a4a}
 </style>
+<div id="hello">
+  <div>
+    <h1>Hi!</h1>
+    <p>This is a prototype design for <b>ACOLI1000</b>.</p>
+    <p>Not everything here is perfect. Prices are estimates.</p>
+    <p class="by">Made by Uwais Ruzali and his team.</p>
+    <button onclick="document.getElementById('hello').classList.add('gone')">Start</button>
+  </div>
+</div>
+<style>
+  #hello{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(5,8,14,.45);backdrop-filter:blur(4px);transition:opacity .45s,visibility .45s;font-family:system-ui,sans-serif}
+  #hello.gone{opacity:0;visibility:hidden}
+  #hello>div{max-width:420px;text-align:center;color:#fff;background:rgba(17,21,30,.72);border:1px solid #ffffff2e;border-radius:20px;padding:26px 28px;animation:hello .5s ease-out}
+  #hello h1{margin:0 0 8px;font-size:40px}#hello p{margin:8px 0;font-size:17px;line-height:1.45}#hello .by{color:#7ee2a8;font-weight:700}
+  #hello button{margin-top:14px;font:700 18px system-ui,sans-serif;background:#22a565;color:#fff;border:0;border-radius:12px;padding:12px 44px;cursor:pointer}
+  @keyframes hello{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+</style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 </head>
 <body>
